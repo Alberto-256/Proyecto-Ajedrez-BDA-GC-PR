@@ -1,4 +1,4 @@
-package com.alberto-y-paola.project;
+package com.albertoypaola.project;
 
 import static org.junit.Assert.assertTrue;
 
