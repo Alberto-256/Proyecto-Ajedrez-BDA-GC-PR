@@ -1,5 +1,5 @@
 ```
-Proyecto-Ajedrez-BDA-GC-PR/
+.
 ├── src/
 │   ├── main/   <-- bajo construcción/
 │   │   └── java/
@@ -12,5 +12,6 @@ Proyecto-Ajedrez-BDA-GC-PR/
 ├── doc/        <-- documentación referente al proyecto
 ├── scripts/
 ├── data/
-└── config/
+├── config/
+└── README.md
 ```
