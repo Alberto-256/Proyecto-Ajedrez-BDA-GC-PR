@@ -69,7 +69,7 @@ public class Jugador {
     this.id = Objects.requireNonNull(id, "id no puede ser nulo.");
     this.username = validarUsername(username);
     this.passwordHash = Objects.requireNonNull(passwordHash, "passwordHash no puede ser nulo.");
-    this.eloActual = validar(elo);
+    this.eloActual = validarElo(elo);
     this.fechaRegistro = Objects.requireNonNull(fechaRegistro, "fechaRegistro no puede ser nula.");
   }
 
