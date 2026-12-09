@@ -203,15 +203,124 @@ public class Partida {
     this.resultado = validarResultado(resultado);
   }
 
+  /**
+   * Establece el nombre de la apertura jugada.
+   *
+   * @param apertura Nombre de la apertura.
+   * @throws NullPointerException si {@code apertura} es {@code null}.
+   * @throws IllegalArgumentException si {@code apertura} está vacía.
+   */
   public void setApertura(String apertura) {
-    this.apertura = apertura;
+    this.apertura = validarApertura(apertura);
   }
 
+  /**
+   * Establece la cantidad total de movimientos de la partida.
+   *
+   * @param totalMovimientos Número total de movimientos.
+   * @throws IllegalArgumentException si es menor o igual a cero.
+   */
   public void setTotalMovimientos(int totalMovimientos) {
-    this.totalMovimientos = totalMovimientos;
+    this.totalMovimientos = validarMovimientos(totalMovimientos);
   }
 
+  /**
+   * Establece la fecha en que finalizó la partida.
+   *
+   * @param fechaFin Fecha de finalización.
+   * @throws NullPointerException si {@code fechaFin} es {@code null}.
+   * @throws IllegalArgumentException si la fecha es futura.
+   */
   public void setFechaFin(LocalDate fechaFin) {
-    this.fechaFin = fechaFin;
+    this.fechaFin = validarFecha(fechaFin);
+  }
+
+  /*    Validaciones internas    */
+
+  private static JugadorPartida copiar(JugadorPartida jugador, String nombre) {
+    Objects.requireNonNull(jugador, nombre + " no puede ser nulo.");
+    return new JugadorPartida(jugador.getUsername(), jugador.getElo());
+  }
+
+  private static void validarJugadoresDistintos(JugadorPartida blancas, JugadorPartida negras) {
+    if (Objects.equals(blancas.getUsername(), negras.getUsername())) {
+      throw new IllegalArgumentException("blancas y negras no pueden ser el mismo jugador.");
+    }
+  }
+
+  private static String validarResultado(String resultado) {
+    Objects.requireNonNull(resultado, "resultado no puede ser nulo.");
+    if (!FORMATO_RESULTADO.matcher(resultado).matches()) {
+      throw new IllegalArgumentException("resultado debe tener el formato #-#, por ejemplo 1-0.");
+    }
+    return resultado;
+  }
+
+  private static String validarApertura(String apertura) {
+    Objects.requireNonNull(apertura, "apertura no puede ser nula.");
+    if (apertura.isBlank()) {
+      throw new IllegalArgumentException("apertura no puede estar vacía.");
+    }
+    return apertura;
+  }
+
+  private static int validarMovimientos(int totalMovimientos) {
+    if (totalMovimientos <= 0) {
+      throw new IllegalArgumentException("totalMovimientos debe ser mayor a cero.");
+    }
+    return totalMovimientos;
+  }
+
+  private static LocalDate validarFecha(LocalDate fechaFin) {
+    Objects.requireNonNull(fechaFin, "fechaFin no puede ser nula.");
+    if (fechaFin.isAfter(LocalDate.now())) {
+      throw new IllegalArgumentException("fechaFin no puede ser una fecha futura.");
+    }
+    return fechaFin;
+  }
+
+  /*    Object    */
+
+  /**
+   * Dos partidas son iguales si ambas tienen id y es el mismo; en cualquier otro caso
+   * solo son iguales si son la misma instancia.
+   *
+   * @param obj Objeto a comparar.
+   * @return {@code true} si representan la misma partida.
+   */
+  @Override
+  public boolean equals(Object obj) {
+    if (this == obj) {
+      return true;
+    }
+
+    if (!(obj instanceof Partida)) {
+      return false;
+    }
+
+    Partida other = (Partida) obj;
+    return this.id != null && this.id.equals(other.id);
+  }
+
+  @Override
+  public int hashCode() {
+    return Objects.hashCode(this.id);
+  }
+
+  /**
+   * Representación en texto de la partida.
+   *
+   * @return Cadena con id, jugadores, resultado, apertura, movimientos y fecha.
+   */
+  @Override
+  public String toString() {
+    return "Partida{id=" + this.id
+         + ", blancas=" + this.blancas
+         + ", negras=" + this.negras
+         + ", resultado=" + this.resultado
+         + ", apertura=" + this.apertura
+         + ", totalMovimientos=" + this.totalMovimientos
+         + ", fechaFin=" + this.fechaFin
+         + "}";
   }
 }
