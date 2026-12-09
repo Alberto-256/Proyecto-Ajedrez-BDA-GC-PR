@@ -1,70 +1,232 @@
+package com.albertoypaola.models;
+
 import java.time.LocalDate;
+import java.util.Objects;
 
+import java.lang.NullPointerException;
+import java.lang.IllegalArgumentException;
+
+/**
+ * Representa a un jugador registrado en la plataforma de ajedrez.
+ * Molde de la colección 'jugadores' en MongoDB.
+ *
+ * La conversión desde y hacia MongoDB es responsabilidad del DAO.
+ *
+ * @author Paola
+ */
+ 
 public class Jugador {
+  /** Elo mínimo permitido. */
+  private static final int ELO_MINIMO = 0;
+  
+  /** Identificador generado por MongoDB ({@code null} si el jugador aún no se guarda). */
   private String id;
+  /** Nombre de usuario único del jugador. */
   private String username;
-  private String password;
-  private int elo_actual;
-  private LocalDate fecha_registro;
+  /** Hash de la contraseña. */
+  private String passwordHash;
+  /** Puntuación Elo actual del jugador. */
+  private int eloActual;
+  /** Fecha en que el jugador se registró en la plataforma. */
+  private LocalDate fechaRegistro;
 
+  /**
+   * Constructor vacío estándar para compatibilidad con serializadores JSON y para pruebas.
+   */
   public Jugador() {
   
   }
 
-  public Jugador(String username, String password, int elo) {
-    this.username = username;
-    this.password = password;
-    this.elo_actual = elo;
-    this.fecha_registro = LocalDate.now();
+  /**
+   * Crea un jugador nuevo que aún no existe en la base de datos.
+   * La fecha de registro se asigna automáticamente al día de la creación.
+   *
+   * @param username Nombre del jugador.
+   * @param passwordHash Hash de la contraseña del jugador.
+   * @param elo Puntuación Elo inicial del jugador.
+   * @throws NullPointerException si {@code username} o {@code passwordHash} son nulos.
+   * @throws IllegalArgumentException si {@code username} está vacío o {@code elo} es negativo.
+   */
+  public Jugador(String username, String passwordHash, int elo) {
+    this.username = validarUsername(username);
+    this.passwordHash = Objects.requireNonNull(passwordHash, "passwordHash no puede ser nulo.");
+    this.eloActual = validarElo(elo);
+    this.fechaRegistro = LocalDate.now();
   }
 
-  public Jugador(String id, String username, String password, int elo, LocalDate fecha_registro) {
-    this.id = id;
-    this.username = username;
-    this.password = password;
-    this.elo_actual = elo;
-    this.fecha_registro = fecha_registro;
+  /**
+   * Construye un jugador existente recuperado desde la base de datos.
+   *
+   * @param id Identificador único.
+   * @param username Nombre del jugador.
+   * @param passwordHash Hash de la contraseña del jugador.
+   * @param elo Puntuación Elo registrada al momento de la consulta.
+   * @param fechaRegistro Fecha original de registro en el sistema.
+   * @throws NullPointerException si algún parámetro de tipo objeto es nulo.
+   * @throws IllegalArgumentException si {@code username} está vacío o {@code elo} es negativo.
+   */
+  public Jugador(String id, String username, String passwordHash, int elo, LocalDate fechaRegistro) {
+    this.id = Objects.requireNonNull(id, "id no puede ser nulo.");
+    this.username = validarUsername(username);
+    this.passwordHash = Objects.requireNonNull(passwordHash, "passwordHash no puede ser nulo.");
+    this.eloActual = validar(elo);
+    this.fechaRegistro = Objects.requireNonNull(fechaRegistro, "fechaRegistro no puede ser nula.");
   }
 
-  // Getters
-  public String getID() {
+  /*    Getters    */
+  
+  /**
+   * Obtiene el identificador del jugador en MongoDB.
+   *
+   * @return El id del documento o {@code null} si aún no existe en la base de datos. 
+   */
+  public String getId() {
     return this.id;
   }
 
+  /**
+   * Obtiene el nombre de usuario del jugador.
+   *
+   * @return El nombre de usuario registrado en el campo {@code username}.
+   */
   public String getUsername() {
     return this.username;
   }
 
-  public String getPassword() {
-    return this.password;
+  /**
+   * Obtiene el has de la contraseña del jugador.
+   *
+   * @return El hash registrado en el campo {@code passwordHash}.
+   */
+  public String getPasswordHash() {
+    return this.passwordHash;
   }
 
-  public int getElo() {
-    return this.elo_actual;
+  /**
+   * Obtiene la puntuación Elo actual del jugador.
+   *
+   * @return El Elo registrado en el campo {@code eloActual}.
+   */
+  public int getEloActual() {
+    return this.eloActual;
   }
 
+  /**
+   * Obtiene la fecha en la que se registró el jugador.
+   *
+   * @return La fecha registrada en el campo {@code fechaRegistro}.
+   */
   public LocalDate getFechaRegistro() {
-    return this.fecha_registro;
+    return this.fechaRegistro;
   }
 
-  // Setters
-  public void setID(String id) {
+  /*    Setters    */
+  
+  /**
+   * Asigna el identificador generado por MongoDB al jugador.
+   *
+   * @param id Identificador único del documento.
+   */
+  public void setId(String id) {
     this.id = id;
   }
+
+  /**
+   * Actualiza el nombre de usuario del jugador.
+   *
+   * @param username Nuevo nombre de usuario del jugador.
+   * @throws NullPointerException si {@code username} es nulo.
+   * @throws IllegalArgumentException si {@code username} está vacío.
+   */
+  public void setUsername(String username) {
+    this.username = validarUsername(username);
+  }
+
+  /**
+   * Actualiza el hash de la contraseña del jugador.
+   *
+   * @param passwordHash Nuevo hash de la contraseña.
+   * @throws NullPointerException si {@code passwordHash} es nulo.
+   */
+  public void setPasswordHash(String passwordHash) {
+    this.passwordHash = Objects.requireNonNull(passwordHash, "passwordHash no puede ser nulo.");
+  }
+
+  /**
+   * Actualiza la puntuación Elo del jugador.
+   *
+   * @param eloActual Nueva puntuación Elo que se asignará al jugador.
+   * @throws IllegalArgumentException si {@code eloActual} es negativo.
+   */
+  public void setElo(int eloActual) {
+    this.eloActual = validarElo(eloActual);
+  }
+
+  /**
+   * Establece la fecha de registro del jugador.
+   * Utilizado para reconstruir un jugador existente desde la base de datos y conservar su fecha original.
+   *
+   * @param fechaRegistro Fecha en que el jugador se registró en el sistema.
+   */
+  public void setFechaRegistro(LocalDate fechaRegistro) {
+    this.fechaRegistro = fechaRegistro;
+  }
+
+  /*    Validaciones internas    */
+
+  private static String validarUsername(String username) {
+    Objects.requireNonNull(username, "username no puede ser nulo.");
+    if (username.isBlank()) {
+      throw new IllegalArgumentException("username no puede estar vacío.");
+    }
+    return username;
+  }
+
+  private static int validarElo(int elo) {
+    if (elo < ELO_MINIMO) {
+      throw new IllegalArgumentException("El Elo no puede ser menor a " + ELO_MINIMO + ".");
+    }
+    return elo;
+  }
+
+  /*    Object    */
+
+  /**
+   * Dos jugadores son iguales si tienen el mismo {@code username}.
+   *
+   * @param obj Objeto a comparar.
+   * @return {@code true} si representan al mismo jugador.
+   */
+  @Override
+  public boolean equals(Object obj) {
+    if (this == obj) {
+      return true;
+    }
+
+    if (!(obj instanceof Jugador)) {
+      return false;
+    }
+
+    Jugador other = (Jugador) obj;
+    return Objects.equals(this.username, other.username);
+  }
+
+  @Override
+  public int hashCode() {
+    return Objects.hash(this.username);
+  }
   
-  public void setUsername(String new_user) {
-    this.username = new_user;
-  }
-
-  public void setPassword(String new_password) {
-    this.password = new_password;
-  }
-
-  public void setElo(int new_elo) {
-    this.elo_actual = new_elo;
-  }
-
-  public void setFechaRegistro(LocalDate new_fecha) {
-    this.fecha_registro = new_fecha;
+  /**
+   * Representación en texto del jugador.
+   *
+   * @return Cadena con id, username, Elo y fecha de registro.
+   */
+  @Override
+  public String toString() {
+    return "Jugador{id=" + this.id
+         + ", username=" + this.username
+         + ", eloActual=" + this.eloActual
+         + ", fechaRegistro=" + this.fechaRegistro
+         + "}";
   }
 }
