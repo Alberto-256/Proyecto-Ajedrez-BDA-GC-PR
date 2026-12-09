@@ -3,9 +3,6 @@ package com.albertoypaola.models;
 import java.time.LocalDate;
 import java.util.Objects;
 
-import java.lang.NullPointerException;
-import java.lang.IllegalArgumentException;
-
 /**
  * Representa a un jugador registrado en la plataforma de ajedrez.
  * Molde de la colección 'jugadores' en MongoDB.
@@ -14,7 +11,6 @@ import java.lang.IllegalArgumentException;
  *
  * @author Paola
  */
- 
 public class Jugador {
   /** Elo mínimo permitido. */
   private static final int ELO_MINIMO = 0;

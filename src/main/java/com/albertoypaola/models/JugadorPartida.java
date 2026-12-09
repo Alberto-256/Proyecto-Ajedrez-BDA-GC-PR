@@ -2,9 +2,6 @@ package com.albertoypaola.models;
 
 import java.util.Objects;
 
-import java.lang.NullPointerException;
-import java.lang.IllegalArgumentException;
-
 /**
  * Representa los datos de un jugador dentro de una partida específica.
  * Funciona como un subdocumento embebido dentro de {@link Partida} para conservar el nombre de usuario
@@ -13,7 +10,6 @@ import java.lang.IllegalArgumentException;
  *
  * @author Paola
  */
-
 public class JugadorPartida {
   /** Elo mínimo permitido. */
   private static final int ELO_MINIMO = 0;
