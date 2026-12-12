@@ -1,0 +1,2 @@
+Comando para compilar en windows Parte de raylib
+gcc .\raylib-c\Ajedrez.c .\raylib-c\MotorJuego.c -o .\raylib-c\Ajedrez.exe -lraylib -lopengl32 -lgdi32 -lwinmm
