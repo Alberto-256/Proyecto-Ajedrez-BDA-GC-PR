@@ -1,3 +1,4 @@
+/* Nota: Se contó con ayuda de Claude para realizar los javadocs y las validaciones. */
 package com.albertoypaola.models;
 
 import java.time.LocalDate;
