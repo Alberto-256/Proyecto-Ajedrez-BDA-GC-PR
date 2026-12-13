@@ -30,7 +30,6 @@ import com.mongodb.client.MongoDatabase;
  *
  * @author Paola
  */
-
 public final class MongoConnection {
   /** Nombre del archivo de configuración local. */
   private static final String CONFIG_FILE = "config.properties";
