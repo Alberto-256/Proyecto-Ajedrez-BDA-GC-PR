@@ -253,7 +253,7 @@ public class JugadorDAO {
       throw mwe;
     }
 
-    Jugador.setUsername(newUsername);
+    jugador.setUsername(newUsername);
     return true;
   }
 
