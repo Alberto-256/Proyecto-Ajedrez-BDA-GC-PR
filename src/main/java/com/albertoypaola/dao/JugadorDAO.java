@@ -16,6 +16,7 @@ import org.bson.types.ObjectId;
 
 import com.mongodb.ErrorCategory;
 import com.mongodb.MongoWriteException;
+import com.mongodb.client.ClientSession;
 import com.mongodb.client.MongoCollection;
 import com.mongodb.client.model.Filters;
 import com.mongodb.client.model.IndexOptions;
@@ -233,7 +234,7 @@ public class JugadorDAO {
    * @return {@code true} si se cambió; {@code false} si el jugador no existe o el nuevo nombre ya lo
    *         usa otro jugador.
    * @throws NullPointerException si {@code jugador} o {@code newUsername} son nulos.
-   * @throws IllegalArgumentException si {@code newUsername} está vacío.
+   * @throws IllegalArgumentException si {@code newUsername} está vacío o es un nombre reservado.
    */
   public boolean actualizarUsername(Jugador jugador, String newUsername) {
     Objects.requireNonNull(jugador, "jugador no puede ser nulo.");
@@ -320,11 +321,43 @@ public class JugadorDAO {
     Objects.requireNonNull(username, "username no puede ser nulo.");
 
     Bson filter = Filters.eq(F_USERNAME, username);
-    Document suma = new Document("$add", Arrays.asList("$" + F_ELO, delta));
-    Document nuevoElo = new Document("$max", Arrays.asList(0, suma));
-    List<Bson> update = Arrays.asList(new Document("$set", new Document(F_ELO, nuevoElo)));
+    List<Bson> update = pipelineAjusteElo(delta);
     UpdateResult result = this.collection.updateOne(filter, update);
     return result.getMatchedCount() > 0;
+  }
+
+  /**
+   * Igual que {@link #ajustarElo(String, int)}, pero ejecutado dentro de la transacción de la sesión
+   * recibida: el cambio solo queda definitivo si la transacción se confirma. Lo utiliza
+   * {@link PartidaDAO#registrarPartidaYActualizarElo(com.albertoypaola.models.Partida, int, int)}.
+   *
+   * @param session Sesión con la transacción en curso (ver {@link MongoConnection#startSession()}).
+   * @param username Nombre de usuario del jugador.
+   * @param delta Cambio a aplicar (positivo o negativo).
+   * @return {@code true} si se actualizó; {@code false} si el jugador no existe.
+   * @throws NullPointerException si {@code session} o {@code username} son nulos.
+   */
+  public boolean ajustarElo(ClientSession session, String username, int delta) {
+    Objects.requireNonNull(session, "session no puede ser nula.");
+    Objects.requireNonNull(username, "username no puede ser nulo.");
+
+    Bson filter = Filters.eq(F_USERNAME, username);
+    List<Bson> update = pipelineAjusteElo(delta);
+    UpdateResult result = this.collection.updateOne(session, filter, update);
+    return result.getMatchedCount() > 0;
+  }
+
+  /**
+   * Construye la actualización con pipeline que suma {@code delta} al Elo sin bajar de 0. Se comparte
+   * entre las dos versiones de {@code ajustarElo} para que la regla viva en un solo lugar.
+   *
+   * @param delta Cambio a aplicar (positivo o negativo).
+   * @return El pipeline de actualización.
+   */
+  private static List<Bson> pipelineAjusteElo(int delta) {
+    Document suma = new Document("$add", Arrays.asList("$" + F_ELO, delta));
+    Document nuevoElo = new Document("$max", Arrays.asList(0, suma));
+    return Arrays.asList(new Document("$set", new Document(F_ELO, nuevoElo)));
   }
 
   /*    Delete    */
