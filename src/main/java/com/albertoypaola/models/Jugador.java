@@ -15,6 +15,12 @@ import java.util.Objects;
 public class Jugador {
   /** Elo mínimo permitido. */
   private static final int ELO_MINIMO = 0;
+  /**
+   * Prefijo reservado para los nombres que sustituyen a jugadores eliminados en las partidas
+   * (por ejemplo, {@code [eliminado-blancas]}). Ningún jugador puede tener un {@code username}
+   * que empiece con este prefijo.
+   */
+  public static final String PREFIJO_RESERVADO = "[eliminado";
   
   /** Identificador generado por MongoDB ({@code null} si el jugador aún no se guarda). */
   private String id;
@@ -91,7 +97,7 @@ public class Jugador {
   }
 
   /**
-   * Obtiene el has de la contraseña del jugador.
+   * Obtiene el hash de la contraseña del jugador.
    *
    * @return El hash registrado en el campo {@code passwordHash}.
    */
@@ -133,7 +139,7 @@ public class Jugador {
    *
    * @param username Nuevo nombre de usuario del jugador.
    * @throws NullPointerException si {@code username} es nulo.
-   * @throws IllegalArgumentException si {@code username} está vacío.
+   * @throws IllegalArgumentException si {@code username} está vacío o es un nombre reservado.
    */
   public void setUsername(String username) {
     this.username = validarUsername(username);
@@ -155,7 +161,7 @@ public class Jugador {
    * @param eloActual Nueva puntuación Elo que se asignará al jugador.
    * @throws IllegalArgumentException si {@code eloActual} es negativo.
    */
-  public void setElo(int eloActual) {
+  public void setEloActual(int eloActual) {
     this.eloActual = validarElo(eloActual);
   }
 
@@ -171,10 +177,25 @@ public class Jugador {
 
   /*    Validaciones internas    */
 
+  /**
+   * Indica si un nombre de usuario está reservado para los jugadores eliminados.
+   * Ningún jugador puede registrarse con ellos.
+   *
+   * @param username Nombre de usuario a comprobar.
+   * @return {@code true} si el nombre empieza con {@value #PREFIJO_RESERVADO}; {@code false} si no
+   *         o si es {@code null}.
+   */
+  public static boolean esUsernameReservado(String username) {
+    return username != null && username.startsWith(PREFIJO_RESERVADO);
+  }
+
   private static String validarUsername(String username) {
     Objects.requireNonNull(username, "username no puede ser nulo.");
     if (username.isBlank()) {
       throw new IllegalArgumentException("username no puede estar vacío.");
+    }
+    if (esUsernameReservado(username)) {
+      throw new IllegalArgumentException("username no puede empezar con " + PREFIJO_RESERVADO + ".");
     }
     return username;
   }
