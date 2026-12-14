@@ -10,6 +10,7 @@ import java.io.IOException;
 import org.bson.Document;
 
 import com.mongodb.MongoException;
+import com.mongodb.client.ClientSession;
 import com.mongodb.client.MongoClient;
 import com.mongodb.client.MongoClients;
 import com.mongodb.client.MongoDatabase;
@@ -33,16 +34,13 @@ import com.mongodb.client.MongoDatabase;
 public final class MongoConnection {
   /** Nombre del archivo de configuración local. */
   private static final String CONFIG_FILE = "config.properties";
-
   /** Clave de la cadena de conexión (puede ser variable de entorno o propiedad). */
   private static final String KEY_URI = "MONGO_URI";
-
   /** Clave del nombre de la base de datos (puede ser variable de entorno o propiedad). */
   private static final String KEY_DB_NAME = "DB_NAME";
 
   /** Cliente compartido. Solo se lee o modifica dentro de un bloque sincronizado. */
   private static MongoClient client;
-
   /** Base de datos compartida. Es {@code volatile} para la comprobación rápida sin bloqueo. */
   private static volatile MongoDatabase database;
 
@@ -150,6 +148,24 @@ public final class MongoConnection {
       }
     }
     return db;
+  }
+
+  /**
+   * Inicia una sesión de cliente, necesaria para ejecutar varias operaciones dentro de una transacción.
+   * Si todavía no hay conexión, se abre.
+   *
+   * @return Una sesión nueva.
+   * @throws IllegalStateException si falta configuración, el formato es inválido, no se logra conectar al
+   *         servidor o la conexión se cerró mientras se iniciaba la sesión.
+   */
+  public static ClientSession startSession() {
+    getDatabase(); // Se asegura que el cliente exista.
+    synchronized (MongoConnection.class) {
+      if (client == null) {
+        throw new IllegalStateException("La conexión a la base de datos está cerrada.");
+      }
+      return client.startSession();
+    }
   }
 
   /**
