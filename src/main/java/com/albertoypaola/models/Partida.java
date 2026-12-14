@@ -23,7 +23,7 @@ public class Partida {
   private JugadorPartida blancas;
   /** Datos embebidos del jugador con piezas negras al momento de la partida. */
   private JugadorPartida negras;
-  /** Desenlace oficial de la partida en formato {@code #-#} (por ejemplo, {@code 1-0}. */
+  /** Desenlace oficial de la partida en formato {@code #-#} (por ejemplo, {@code 1-0}). */
   private String resultado;
   /** Nombre de la apertura jugada. */
   private String apertura;
@@ -101,7 +101,7 @@ public class Partida {
   /**
    * Obtiene una copia de los datos del jugador con piezas blancas.
    *
-   * @return Copia del participanete con piezas blancas, o {@code null} si aún no se asigna.
+   * @return Copia del participante con piezas blancas, o {@code null} si aún no se asigna.
    */
   public JugadorPartida getBlancas() {
     return this.blancas == null ? null : new JugadorPartida(this.blancas.getUsername(), this.blancas.getElo());
@@ -110,7 +110,7 @@ public class Partida {
   /**
    * Obtiene una copia de los datos del jugador con piezas negras.
    *
-   * @return Copia del participanete con piezas negras, o {@code null} si aún no se asigna.
+   * @return Copia del participante con piezas negras, o {@code null} si aún no se asigna.
    */
   public JugadorPartida getNegras() {
     return this.negras == null ? null : new JugadorPartida(this.negras.getUsername(), this.negras.getElo());
