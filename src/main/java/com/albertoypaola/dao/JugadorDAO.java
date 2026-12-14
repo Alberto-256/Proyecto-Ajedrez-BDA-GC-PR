@@ -238,6 +238,10 @@ public class JugadorDAO {
   public boolean actualizarUsername(Jugador jugador, String newUsername) {
     Objects.requireNonNull(jugador, "jugador no puede ser nulo.");
     validarTexto(newUsername, "newUsername");
+
+    if (Jugador.esUsernameReservado(newUsername)) {
+      throw new IllegalArgumentException("newUsername es un nombre reservado.");
+    }
     
     Bson filter = Filters.eq(F_USERNAME, jugador.getUsername());
     Bson update = Updates.set(F_USERNAME, newUsername);
