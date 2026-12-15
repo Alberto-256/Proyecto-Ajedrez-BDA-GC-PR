@@ -20,6 +20,9 @@ import org.bson.types.ObjectId;
 
 import com.mongodb.ErrorCategory;
 import com.mongodb.MongoWriteException;
+import com.mongodb.TransactionOptions;
+import com.mongodb.WriteConcern;
+import com.mongodb.client.ClientSession;
 import com.mongodb.client.MongoCollection;
 import com.mongodb.client.model.Accumulators;
 import com.mongodb.client.model.Aggregates;
@@ -90,15 +93,35 @@ public class PartidaDAO {
   /** Colección de partidas. */
   private final MongoCollection<Document> collection;
 
+  /** DAO de jugadores, usado para ajustar el Elo dentro de la transacción de fin de partida. */
+  private final JugadorDAO jugadorDAO;
+
   /**
    * Crea el DAO usando la conexión compartida de {@link MongoConnection} y se asegura de que
    * existen los índices necesarios: uno por el nombre de cada jugador (blancas y negras, para
-   * buscar las partidas de un jugador) y uno por fecha de fin. 
+   * buscar las partidas de un jugador) y uno por fecha de fin.
+   *
+   * Conviene crear una sola instancia y reutilizarla.
    *
    * @throws IllegalStateException si no se puede obtener la conexión a la base de datos.
    * @throws com.mongodb.MongoException si falla la creación de los índices.
    */
   public PartidaDAO() {
+    this(new JugadorDAO());
+  }
+
+  /**
+   * Crea el DAO con un {@link JugadorDAO} ya existente, que se usa para ajustar el Elo de los
+   * jugadores dentro de la transacción de
+   * {@link #registrarPartidaYActualizarElo(Partida, int, int)}.
+   *
+   * @param jugadorDAO DAO de jugadores que se reutilizará.
+   * @throws NullPointerException si {@code jugadorDAO} es nulo.
+   * @throws IllegalStateException si no se puede obtener la conexión a la base de datos.
+   * @throws com.mongodb.MongoException si falla la creación de los índices.
+   */
+  public PartidaDAO(JugadorDAO jugadorDAO) {
+    this.jugadorDAO = Objects.requireNonNull(jugadorDAO, "jugadorDAO no puede ser nulo.");
     this.collection = MongoConnection.getDatabase().getCollection(C_PARTIDAS);
     crearIndices();
   }
@@ -282,6 +305,55 @@ public class PartidaDAO {
     return true;
   }
 
+  /**
+   * Registra una partida terminada y ajusta el Elo de sus dos jugadores en una sola transacción:
+   * o se guardan la partida y los dos cambios de Elo, o no se guarda nada. Así, si el servidor
+   * falla a la mitad, no puede quedar una partida registrada sin su cambio de Elo, ni al revés.
+   * Si se guarda, el {@code id} generado por MongoDB se asigna al objeto recibido.
+   *
+   * @param partida Partida terminada a registrar.
+   * @param deltaBlancas Cambio de Elo del jugador con blancas (positivo o negativo).
+   * @param deltaNegras Cambio de Elo del jugador con negras (positivo o negativo).
+   * @return {@code true} si se guardó todo; {@code false}, sin guardar nada, si ya existía una partida
+   *         con ese {@code id} o si alguno de los dos jugadores no existe en la colección de jugadores.
+   * @throws NullPointerException si {@code partida} es nula.
+   * @throws IllegalArgumentException si el id de la partida (si lo tiene) no es un ObjectId válido.
+   * @throws IllegalStateException si no se puede obtener la conexión o iniciar la sesión.
+   * @throws com.mongodb.MongoException si falla la comunicación con la base de datos o la transacción.
+   */
+  public boolean registrarPartidaYActualizarElo(Partida partida, int deltaBlancas, int deltaNegras) {
+    Objects.requireNonNull(partida, "partida no puede ser nula.");
+
+    Document doc = toDocument(partida);
+    String blancas = partida.getBlancas().getUsername();
+    String negras = partida.getNegras().getUsername();
+    TransactionOptions options = TransactionOptions.builder()
+                                                   .writeConcern(WriteConcern.MAJORITY)
+                                                   .build();
+
+    try (ClientSession session = MongoConnection.startSession();) {
+      session.withTransaction(() -> {
+        this.collection.insertOne(session, doc);
+        boolean okBlancas = this.jugadorDAO.ajustarELo(session, blancas, deltaBlancas);
+        boolean okNegras = this.jugadorDAO.ajustarElo(session, negras, deltaNegras);
+        if (!okBlancas || !okNegras) {
+          throw new TransaccionRechazada();
+        }
+        return null;
+      }, options);
+    } catch (TransaccionRechazada tr) {
+      return false;
+    } catch (MongoWriteException mwe) {
+      if (esDuplicado(mwe)) {
+        return false;
+      }
+      throw mwe;
+    }
+
+    partida.setId(doc.getObjectId(F_ID).toHexString());
+    return true;
+  }
+
   /*    Read    */
 
   /**
@@ -397,5 +469,18 @@ public class PartidaDAO {
     UpdateResult resultNegras = this.collection.updateMany(filterNegras, updateNegras);
 
     return resultBlancas.getModifiedCount() + resultNegras.getModifiedCount();
+  }
+
+  /**
+   * Señal interna para cancelar la transacción de {@link #registrarPartidaYActualizarElo(Partida, int, int)} cuando un jugador
+   * no existe. Se lanza dentro de la transacción para que MongoDB la deshaga y se atrapa fuera para devolver {@code false};
+   * nunca sale de esta clase.
+   */
+  private static final class TransaccionRechazada extends RuntimeException {
+    private static final long serialVersionUID = 1L;
+
+    TransaccionRechazada() {
+      super("La transacción se canceló porque un jugador no existe.", null, false, false);
+    }
   }
 }
