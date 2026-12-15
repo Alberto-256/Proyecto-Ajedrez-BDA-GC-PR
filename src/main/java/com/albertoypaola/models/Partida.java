@@ -16,6 +16,13 @@ import java.util.regex.Pattern;
 public class Partida {
   /** Formato válido del resultado: número, guión y número. */
   private static final Pattern FORMATO_RESULTADO = Pattern.compile("\\d+-\\d+");
+
+  /** Resultado cuando ganan las blancas. */
+  public static final String GANAN_BLANCAS = "1-0";
+  /** Resultado cuando ganan las negras. */
+  public static final String GANAN_NEGRAS = "0-1";
+  /** Resultado cuando la partida termina en tablas (empate). */
+  public static final String TABLAS = "1-1";
   
   /** Identificador generado por MongoDB ({@code null} si la partida aún no se guarda). */
   private String id;
@@ -104,7 +111,7 @@ public class Partida {
    * @return Copia del participante con piezas blancas, o {@code null} si aún no se asigna.
    */
   public JugadorPartida getBlancas() {
-    return this.blancas == null ? null : new JugadorPartida(this.blancas.getUsername(), this.blancas.getElo());
+    return this.blancas == null ? null : new JugadorPartida(this.blancas.getUsername(), this.blancas.getEloActual());
   }
 
   /**
@@ -113,7 +120,7 @@ public class Partida {
    * @return Copia del participante con piezas negras, o {@code null} si aún no se asigna.
    */
   public JugadorPartida getNegras() {
-    return this.negras == null ? null : new JugadorPartida(this.negras.getUsername(), this.negras.getElo());
+    return this.negras == null ? null : new JugadorPartida(this.negras.getUsername(), this.negras.getEloActual());
   }
 
   /**
@@ -240,7 +247,7 @@ public class Partida {
 
   private static JugadorPartida copiar(JugadorPartida jugador, String nombre) {
     Objects.requireNonNull(jugador, nombre + " no puede ser nulo.");
-    return new JugadorPartida(jugador.getUsername(), jugador.getElo());
+    return new JugadorPartida(jugador.getUsername(), jugador.getEloActual());
   }
 
   private static void validarJugadoresDistintos(JugadorPartida blancas, JugadorPartida negras) {
