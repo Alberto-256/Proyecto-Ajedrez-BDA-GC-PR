@@ -77,6 +77,17 @@ public class JugadorDAO {
   }
 
   /**
+   * Cuenta cuántos jugadores hay registrados. Es el dato de "jugadores registrados" del dashboard.
+   * 
+   * @return La cantidad de jugadores; 0 si no hay ninguno.
+   * @throws com.mongodb.MongoException si falla la comunicación con la base de datos.
+   */
+  public long contarJugadores() {
+    long total = this.collection.countDocuments();
+    return total;
+  }
+
+  /**
    * Crea los índices de la colección si aún no existen.
    */
   private void crearIndices() {
