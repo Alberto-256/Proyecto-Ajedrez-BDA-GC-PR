@@ -111,7 +111,7 @@ public class Partida {
    * @return Copia del participante con piezas blancas, o {@code null} si aún no se asigna.
    */
   public JugadorPartida getBlancas() {
-    return this.blancas == null ? null : new JugadorPartida(this.blancas.getUsername(), this.blancas.getEloActual());
+    return this.blancas == null ? null : new JugadorPartida(this.blancas.getUsername(), this.blancas.getElo());
   }
 
   /**
@@ -120,7 +120,7 @@ public class Partida {
    * @return Copia del participante con piezas negras, o {@code null} si aún no se asigna.
    */
   public JugadorPartida getNegras() {
-    return this.negras == null ? null : new JugadorPartida(this.negras.getUsername(), this.negras.getEloActual());
+    return this.negras == null ? null : new JugadorPartida(this.negras.getUsername(), this.negras.getElo());
   }
 
   /**
