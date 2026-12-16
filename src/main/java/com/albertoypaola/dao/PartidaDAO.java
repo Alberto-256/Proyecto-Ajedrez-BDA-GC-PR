@@ -2,11 +2,13 @@
 package com.albertoypaola.dao;
 
 import com.albertoypaola.db.MongoConnection;
+import com.albertoypaola.models.EstadisticasJugador;
 import com.albertoypaola.models.Jugador;
 import com.albertoypaola.models.JugadorPartida;
 import com.albertoypaola.models.Partida;
 
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -89,6 +91,14 @@ public class PartidaDAO {
   private static final String F_TOTAL = "total";
   /** Máximo de resultados que puede pedir una lectura de varias partidas. */
   private static final int MAX_RESULTADOS = 100;
+  /** Máximo de días que puede abarcar el rango de {@link #contarPartidasPorDia(LocalDate, LocalDate)}. */
+  private static final int MAX_DIAS_RANGO = 366;
+  /** Nombre del campo con las victorias en la agregación de estadísticas. */
+  private static final String F_VICTORIAS = "victorias";
+  /** Nombre del campo con las derrotas en la agregación de estadísticas. */
+  private static final String F_DERROTAS = "derrotas";
+  /** Nombre del campo con las tablas en la agregación de estadísticas. */
+  private static final String F_TABLAS = "tablas";
 
   /** Colección de partidas. */
   private final MongoCollection<Document> collection;
@@ -131,8 +141,8 @@ public class PartidaDAO {
    * aparece en muchas partidas.
    */
   private void crearIndices() {
-    this.collection.createIndex(Indexes.ascending(F_BLANCAS_USERNAME));
-    this.collection.createIndex(Indexes.ascending(F_NEGRAS_USERNAME));
+    this.collection.createIndex(Indexes.ascending(P_BLANCAS_USERNAME));
+    this.collection.createIndex(Indexes.ascending(P_NEGRAS_USERNAME));
     this.collection.createIndex(Indexes.descending(F_FECHA));
   }
 
@@ -229,6 +239,7 @@ public class PartidaDAO {
   /**
    * Comprueba que un campo leído de la base de datos exista. Un campo obligatorio ausente indica
    * un documento dañado, no un valor que se pueda adivinar.
+   *
    * @param valor Valor leído.
    * @param campo Nombre del campo, para el mensaje de error.
    * @param <T> Tipo del valor.
@@ -237,7 +248,7 @@ public class PartidaDAO {
    */
   private static <T> T requerido(T valor, String campo) {
     if (valor == null) {
-      throw new IllegalStateException("El documento de la partida no tiene el campo '" + campo "'.");
+      throw new IllegalStateException("El documento de la partida no tiene el campo '" + campo + "'.");
     }
     return valor;
   }
@@ -334,7 +345,7 @@ public class PartidaDAO {
     try (ClientSession session = MongoConnection.startSession();) {
       session.withTransaction(() -> {
         this.collection.insertOne(session, doc);
-        boolean okBlancas = this.jugadorDAO.ajustarELo(session, blancas, deltaBlancas);
+        boolean okBlancas = this.jugadorDAO.ajustarElo(session, blancas, deltaBlancas);
         boolean okNegras = this.jugadorDAO.ajustarElo(session, negras, deltaNegras);
         if (!okBlancas || !okNegras) {
           throw new TransaccionRechazada();
@@ -367,7 +378,7 @@ public class PartidaDAO {
    * @return Lista con a lo más {@code limite} partidas; vacía si el jugador no tiene ninguna.
    * @throws NullPointerException si {@code username} es nulo.
    * @throws IllegalArgumentException si {@code limite} está fuera del rango permitido.
-   * @throes IllegalStateException si a alguna partida guardada le falta un campo obligatorio.
+   * @throws IllegalStateException si a alguna partida guardada le falta un campo obligatorio.
    */
   public List<Partida> obtenerPartidasPorJugador(String username, int limite) {
     Objects.requireNonNull(username, "username no puede ser nulo.");
@@ -389,14 +400,14 @@ public class PartidaDAO {
    *
    * @param desde Primera fecha del rango.
    * @param hasta Última fecha del rango.
-   * @param limite Cantidad máxima de partidads a devolver (de 1 a {@value #MAX_RESULTADOS}).
+   * @param limite Cantidad máxima de partidas a devolver (de 1 a {@value #MAX_RESULTADOS}).
    * @return Lista con a lo más {@code limite} partidas; vacía si no hubo ninguna.
    * @throws NullPointerException si {@code desde} o {@code hasta} son nulas.
    * @throws IllegalArgumentException si {@code desde} es posterior a {@code hasta} o si {@code limite}
    *         está fuera del rango permitido.
    * @throws IllegalStateException si a alguna partida guardada le falta un campo obligatorio.
    */
-  public List<Partida> obtenerPartidasPorRangoDeFechas(LocalDate desde, LocalDate hasta, int limite) {
+  public List<Partida> obtenerPartidasPorRango(LocalDate desde, LocalDate hasta, int limite) {
     Objects.requireNonNull(desde, "desde no puede ser nula.");
     Objects.requireNonNull(hasta, "hasta no puede ser nula.");
     if (desde.isAfter(hasta)) {
@@ -437,6 +448,138 @@ public class PartidaDAO {
       conteo.put(doc.getString(F_ID), doc.get(F_TOTAL, Number.class).longValue());
     }
     return conteo;
+  }
+
+  /**
+   * Obtiene las partidas que un jugador terminó en un día concreto (con blancas o con negras), de la más reciente
+   * a la más antigua. Es la consulta de "partidas jugadas hoy" del dashboard.
+   *
+   * @param username Nombre de usuario del jugador.
+   * @param fecha Día a consultar.
+   * @param limite Cantidad máxima de partidas a devolver (de 1 a {@value #MAX_RESULTADOS}).
+   * @return Lista con a lo más {@code limite} partidas; vacía si no jugó ninguna ese día.
+   * @throws NullPointerException si {@code username} o {@code fecha} son nulos.
+   * @throws IllegalArgumentException si {@code limite} está fuera del rango permitido.
+   * @throws IllegalStateException si a alguna partida guardada le falta un campo obligatorio.
+   */
+  public List<Partida> obtenerPartidasPorJugadorYFecha(String username, LocalDate fecha, int limite) {
+    Objects.requireNonNull(username, "username no puede ser nulo.");
+    Objects.requireNonNull(fecha, "fecha no puede ser nula.");
+    validarLimite(limite);
+
+    Bson filter = Filters.and(
+                                Filters.or(
+                                            Filters.eq(P_BLANCAS_USERNAME, username),
+                                            Filters.eq(P_NEGRAS_USERNAME, username)
+                                          ),
+                                Filters.eq(F_FECHA, fecha.toString())
+                             );
+    Bson sort = ordenReciente();
+    List<Document> docs = this.collection.find(filter).sort(sort).limit(limite).into(new ArrayList<>());
+    return toPartidas(docs);
+  }
+
+  /**
+   * Calcula cuántas partidas ganó, perdió y empató un jugador. Una partida cuenta como victoria o derrota según el color
+   * con el que jugó el jugador ({@link Partida#GANAN_BLANCAS}, {@link Partida#GANAN_NEGRAS}) y como tablas si el resultado
+   * es {@link Partida#TABLAS}. Cualquier otro resultado con formato {@code #-#} no se cuenta.
+   *
+   * @param username Nombre de usuario del jugador.
+   * @return Las estadísticas del jugador; todo en cero si no tiene partidas.
+   * @throws NullPointerException si {@code username} es nulo.
+   * @throws com.mongodb.MongoException si falla la comunicación con la base de datos.
+   */
+  public EstadisticasJugador obtenerEstadisticas(String username) {
+    Objects.requireNonNull(username, "username no puede ser nulo.");
+
+    Document usuario = literal(username);
+    Document esBlancas = igual(P_BLANCAS_USERNAME, usuario);
+    Document esNegras = igual(P_NEGRAS_USERNAME, usuario);
+    Document gananBlancas = igual(F_RESULTADO, Partida.GANAN_BLANCAS);
+    Document gananNegras = igual(F_RESULTADO, Partida.GANAN_NEGRAS);
+
+    Document victoria = o(y(esBlancas, gananBlancas), y(esNegras, gananNegras));
+    Document derrota = o(y(esBlancas, gananNegras), y(esNegras, gananBlancas));
+    Document tablas = igual(F_RESULTADO, Partida.TABLAS);
+
+    Bson match = Aggregates.match(Filters.or(
+                                              Filters.eq(P_BLANCAS_USERNAME, username),
+                                              Filters.eq(P_NEGRAS_USERNAME, username)
+                                            ));
+    Bson group = Aggregates.group(null,
+                                    Accumulators.sum(F_VICTORIAS, contarSi(victoria)),
+                                    Accumulators.sum(F_DERROTAS, contarSi(derrota)),
+                                    Accumulators.sum(F_TABLAS, contarSi(tablas))
+                                 );
+    List<Document> docs = this.collection.aggregate(Arrays.asList(match, group)).into(new ArrayList<>());
+
+    if (docs.isEmpty()) {
+      return new EstadisticasJugador(username, 0, 0, 0);
+    }
+    Document doc = docs.get(0);
+    return new EstadisticasJugador(username,
+                                   doc.get(F_VICTORIAS, Number.class).longValue(),
+                                   doc.get(F_DERROTAS, Number.class).longValue(),
+                                   doc.get(F_TABLAS, Number.class).longValue()
+                                  );
+  }
+
+  /**
+   * Cuenta cuántas partidas terminaron cada día dentro de un rango de fechas (ambos extremos incluídos).
+   * Pensado para el dashboard de Streamlit donde se muestran las partidas por día.
+   *
+   * @param desde Primer día del rango.
+   * @param hasta último día del rango.
+   * @return Mapa de día a cantidad de partidas, del día más antiguo al más reciente. Los días sin partidas no aparecen;
+   *         vacío si no hubo ninguna.
+   *
+   */
+  public Map<LocalDate, Long> contarPartidasPorDia(LocalDate desde, LocalDate hasta) {
+    Objects.requireNonNull(desde, "desde no puede ser nula.");
+    Objects.requireNonNull(hasta, "hasta no puede ser nula.");
+    if (desde.isAfter(hasta)) {
+      throw new IllegalArgumentException("desde no puede ser posterior a hasta.");
+    }
+    if (ChronoUnit.DAYS.between(desde, hasta) + 1 > MAX_DIAS_RANGO) {
+      throw new IllegalArgumentException("El rango no puede abarcar más de " + MAX_DIAS_RANGO + " días.");
+    }
+
+    Bson match = Aggregates.match(Filters.and(
+                                                Filters.gte(F_FECHA, desde.toString()),
+                                                Filters.lte(F_FECHA, hasta.toString())
+                                             ));
+    Bson group = Aggregates.group("$" + F_FECHA, Accumulators.sum(F_TOTAL, 1));
+    Bson sort = Aggregates.sort(Sorts.ascending(F_ID));
+    List<Document> docs = this.collection.aggregate(Arrays.asList(match, group, sort)).into(new ArrayList<>());
+
+    Map<LocalDate, Long> conteo = new LinkedHashMap<>();
+    for (Document doc : docs) {
+      LocalDate dia = LocalDate.parse(requerido(doc.getString(F_ID), F_FECHA));
+      conteo.put(dia, doc.get(F_TOTAL, Number.class).longValue());
+    }
+    return conteo;
+  }
+
+  /*    Expresiones de agregación    */
+  
+  private static Document literal(String valor) {
+    return new Document("$literal", valor);
+  }
+
+  private static Document igual(String campo, Object valor) {
+    return new Document("$eq", Arrays.asList("$" + campo, valor));
+  }
+
+  private static Document y(Document a, Document b) {
+    return new Document("$and", Arrays.asList(a, b));
+  }
+
+  private static Document o(Document a, Document b) {
+    return new Document("$or", Arrays.asList(a, b));
+  }
+
+  private static Document contarSi(Document condicion) {
+    return new Document("$cond", Arrays.asList(condicion, 1, 0));
   }
 
   /*    Update    */
