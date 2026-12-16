@@ -80,8 +80,8 @@ public class Partida {
    * @param fechaFin Fecha en que concluyó la partida.
    * @throws NullPointerException si algún parámetro de tipo objeto es {@code null}.
    * @throws IllegalArgumentException si el resultado no tiene el formato {@code #-#}, la apertura está vacía,
-             los movimientos son menores o iguales a cero, ambos jugadores tienen el mismo nombre de usuario o
-             la fecha es futura.
+   *         los movimientos son menores o iguales a cero, ambos jugadores tienen el mismo nombre de usuario o
+   *         la fecha es futura.
    */
   public Partida(String id, JugadorPartida blancas, JugadorPartida negras, String resultado, String apertura, int totalMovimientos, LocalDate fechaFin) {
     this.id = Objects.requireNonNull(id, "id no puede ser nulo.");
@@ -247,7 +247,7 @@ public class Partida {
 
   private static JugadorPartida copiar(JugadorPartida jugador, String nombre) {
     Objects.requireNonNull(jugador, nombre + " no puede ser nulo.");
-    return new JugadorPartida(jugador.getUsername(), jugador.getEloActual());
+    return new JugadorPartida(jugador.getUsername(), jugador.getElo());
   }
 
   private static void validarJugadoresDistintos(JugadorPartida blancas, JugadorPartida negras) {
